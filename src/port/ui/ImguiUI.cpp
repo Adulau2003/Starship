@@ -652,6 +652,10 @@ void DrawEnhancementsMenu() {
                            "Left/right mouse buttons can be bound to A/B in the controller settings. "
                            "Open the menu to release the mouse."
             });
+            UIWidgets::CVarCheckbox("Blue Marine: Show Aim Reticle", "gBlueMarineAimReticle", {
+                .tooltip = "Aquas: when the reticle locks onto a target, also show a faded reticle where you are actually aiming.",
+                .defaultValue = true
+            });
             UIWidgets::CVarCheckbox("Wing Tilt Follows Aim", "gMouseAimTiltL", {
                 .tooltip = "While mouse aim is active, pressing Z, R or L banks the wing toward the side you are aiming (aim left = tilt left, aim right = tilt right). Double-tap to barrel roll that way. Turn off to get fixed Z = left / R = right.",
                 .defaultValue = true

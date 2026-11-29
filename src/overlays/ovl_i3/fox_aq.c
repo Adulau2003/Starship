@@ -695,6 +695,26 @@ void Aquas_801AA20C(void) {
             gSPDisplayList(gMasterDisp++, D_blue_marine_3000130);
         }
         Matrix_Pop(&gGfxMatrix);
+
+        // @port: while the main reticle is locked onto a target, also show a faded reticle where the Blue Marine
+        // is really aiming (D_i3_801C41B8[6..8] is always the free aim point).
+        if ((CVarGetInteger("gBlueMarineAimReticle", 1) != 0) && (D_i3_801C4190[0] != 0)) {
+            Matrix_Push(&gGfxMatrix);
+            gDPSetPrimColor(gMasterDisp++, 0x00, 0x00, 170, 215, 255, 110);
+            Matrix_Translate(gGfxMatrix, D_i3_801C41B8[6] - 10.0f, D_i3_801C41B8[7] + 10.0f,
+                             D_i3_801C41B8[8] + gPlayer[0].zPath, MTXF_APPLY);
+            Matrix_Scale(gGfxMatrix, 3.0f, 3.0f, 3.0f, MTXF_APPLY);
+
+            for (i = 0; i < 4; i++) {
+                Matrix_RotateZ(gGfxMatrix, M_PI / 2, MTXF_APPLY);
+                Matrix_Translate(gGfxMatrix, -10.0f, 10.0f, 0.0f, MTXF_APPLY);
+                Matrix_Push(&gGfxMatrix);
+                Matrix_SetGfxMtx(&gMasterDisp);
+                gSPDisplayList(gMasterDisp++, D_blue_marine_3000470);
+                Matrix_Pop(&gGfxMatrix);
+            }
+            Matrix_Pop(&gGfxMatrix);
+        }
     }
 }
 

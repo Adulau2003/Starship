@@ -68,9 +68,13 @@ void SetCapture(bool capture) {
 extern "C" void MouseAim_Update(void) {
     const bool flying = Enabled() && InFlight();
     auto window = Ship::Context::GetInstance()->GetWindow();
-    const bool menuOpen = window->GetGui()->GetMenuOrMenubarVisible();
+    auto gui = window->GetGui();
+    // The full menu (Esc) freezes the aim. A menu *bar* that is pinned open (gOpenMenuBar) must not: aim keeps
+    // working, but the mouse is only captured (cursor hidden) once the bar is hidden (F1).
+    const bool menuOpen = gui->GetMenu() != nullptr && gui->GetMenu()->IsVisible();
+    const bool barOpen = gui->GetMenuBar() != nullptr && gui->GetMenuBar()->IsVisible();
 
-    SetCapture(flying && !menuOpen);
+    SetCapture(flying && !menuOpen && !barOpen);
 
     if (!flying) {
         sTargetYaw = sTargetPitch = sYaw = sPitch = 0.0f;

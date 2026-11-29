@@ -1,0 +1,83 @@
+diff --git a/src/window/gui/InputEditorWindow.cpp b/src/window/gui/InputEditorWindow.cpp
+index 8827b61..cf105f1 100644
+--- a/src/window/gui/InputEditorWindow.cpp
++++ b/src/window/gui/InputEditorWindow.cpp
+@@ -184,6 +184,30 @@ void InputEditorWindow::GetButtonColorsForPhysicalDeviceType(PhysicalDeviceType
+     }
+ }
+ 
++void InputEditorWindow::SetButtonDescription(CONTROLLERBUTTONS_T bitmask, const std::string& description) {
++    mButtonDescriptions[bitmask] = description;
++}
++
++void InputEditorWindow::SetStickDirectionDescription(uint8_t stick, Direction direction,
++                                                     const std::string& description) {
++    mStickDirectionDescriptions[(static_cast<int32_t>(stick) << 8) | static_cast<int32_t>(direction)] = description;
++}
++
++// The chips are drawn disabled, so hover has to be allowed when disabled.
++void InputEditorWindow::DrawHoverDescription(const std::string* description) {
++    if (description == nullptr || description->empty()) {
++        return;
++    }
++    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_DelayNormal |
++                             ImGuiHoveredFlags_NoSharedDelay)) {
++        ImGui::BeginTooltip();
++        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 26.0f);
++        ImGui::TextUnformatted(description->c_str());
++        ImGui::PopTextWrapPos();
++        ImGui::EndTooltip();
++    }
++}
++
+ void InputEditorWindow::DrawInputChip(const char* buttonName, ImVec4 color = CHIP_COLOR_N64_GREY) {
+     ImGui::BeginDisabled();
+     ImGui::PushStyleColor(ImGuiCol_Button, color);
+@@ -422,6 +446,10 @@ void InputEditorWindow::DrawButtonLine(const char* buttonName, uint8_t port, CON
+     ImGui::NewLine();
+     ImGui::SameLine(SCALE_IMGUI_SIZE(32.0f));
+     DrawInputChip(buttonName, color);
++    {
++        auto description = mButtonDescriptions.find(bitmask);
++        DrawHoverDescription(description != mButtonDescriptions.end() ? &description->second : nullptr);
++    }
+     ImGui::SameLine(SCALE_IMGUI_SIZE(86.0f));
+     for (auto id : mBitmaskToMappingIds[port][bitmask]) {
+         DrawButtonLineEditMappingButton(port, bitmask, id);
+@@ -597,6 +625,11 @@ void InputEditorWindow::DrawStickDirectionLine(const char* axisDirectionName, ui
+     ImGui::Button(axisDirectionName, ImVec2(SCALE_IMGUI_SIZE(26.0f), 0));
+     ImGui::PopStyleColor();
+     ImGui::EndDisabled();
++    {
++        auto description = mStickDirectionDescriptions.find((static_cast<int32_t>(stick) << 8) |
++                                                            static_cast<int32_t>(direction));
++        DrawHoverDescription(description != mStickDirectionDescriptions.end() ? &description->second : nullptr);
++    }
+     ImGui::SameLine(0.0f, SCALE_IMGUI_SIZE(4.0f));
+     for (auto id : mStickDirectionToMappingIds[port][stick][direction]) {
+         DrawStickDirectionLineEditMappingButton(port, stick, direction, id);
+diff --git a/src/window/gui/InputEditorWindow.h b/src/window/gui/InputEditorWindow.h
+index 924655a..effbc8b 100644
+--- a/src/window/gui/InputEditorWindow.h
++++ b/src/window/gui/InputEditorWindow.h
+@@ -20,12 +20,20 @@ class InputEditorWindow : public GuiWindow {
+     void DrawAnalogPreview(const char* label, ImVec2 stick, float deadzone = 0, bool gyro = false);
+     bool TestingRumble();
+ 
++    // Optional text shown as a tooltip when hovering a control's label in the editor. Games set these.
++    void SetButtonDescription(CONTROLLERBUTTONS_T bitmask, const std::string& description);
++    void SetStickDirectionDescription(uint8_t stick, Direction direction, const std::string& description);
++
+   protected:
+     void InitElement() override;
+     void DrawElement() override;
+     void UpdateElement() override;
+ 
+   private:
++    std::unordered_map<CONTROLLERBUTTONS_T, std::string> mButtonDescriptions;
++    std::unordered_map<int32_t, std::string> mStickDirectionDescriptions;
++    void DrawHoverDescription(const std::string* description);
++
+     void DrawStickDirectionLine(const char* axisDirectionName, uint8_t port, uint8_t stick, Direction direction,
+                                 ImVec4 color);
+     void DrawButtonLine(const char* buttonName, uint8_t port, CONTROLLERBUTTONS_T bitmask, ImVec4 color);

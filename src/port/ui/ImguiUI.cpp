@@ -6,6 +6,7 @@
 #include <imgui.h>
 #define IMGUI_DEFINE_MATH_OPERATORS
 #include "libultraship/src/Context.h"
+#include "libultraship/src/window/gui/InputEditorWindow.h"
 
 #include <imgui_internal.h>
 #include <libultraship/libultraship.h>
@@ -67,6 +68,49 @@ void SetupGuiElements() {
     if (mInputEditorWindow == nullptr) {
         SPDLOG_ERROR("Could not find input editor window");
         return;
+    }
+
+    // Hover tooltips in the input editor describing what each control does in Star Fox 64.
+    if (auto editor = std::dynamic_pointer_cast<Ship::InputEditorWindow>(mInputEditorWindow)) {
+        editor->SetButtonDescription(BTN_A,
+            "Fire your laser. Hold to charge a lock-on shot, then release to fire it.\n"
+            "Landmaster: fires the cannon. Blue Marine: fires the laser.");
+        editor->SetButtonDescription(BTN_B,
+            "Smart bomb (Arwing and Landmaster).\nBlue Marine: fires a torpedo.");
+        editor->SetButtonDescription(BTN_START, "Pauses the game.");
+        editor->SetButtonDescription(BTN_L,
+            "Not used by the game normally.\n"
+            "With \"L to Charge\" enabled it charges your shot. With Mouse Aim on and \"Wing Tilt Follows Aim\" "
+            "enabled it tilts the wing toward the side you are aiming at.");
+        editor->SetButtonDescription(BTN_R,
+            "Tilts the Arwing's right wing down. Hold to stay tilted, double-tap to barrel roll right.\n"
+            "Landmaster: double-tap for a roll to the right.");
+        editor->SetButtonDescription(BTN_Z,
+            "Tilts the Arwing's left wing down. Hold to stay tilted, double-tap to barrel roll left.\n"
+            "Landmaster: double-tap for a roll to the left.");
+        editor->SetButtonDescription(BTN_CUP, "Switches between the normal and the cockpit view (Arwing).");
+        editor->SetButtonDescription(BTN_CDOWN, "Brake (hold). Holding it makes you slow down.");
+        editor->SetButtonDescription(BTN_CLEFT, "Boost (hold). Uses up the boost meter.");
+        editor->SetButtonDescription(BTN_CRIGHT,
+            "Not used in normal flight. Used on the map screen, in some menus and in turret sections.");
+        editor->SetButtonDescription(BTN_DUP, "Used on the pause screen. Not used during flight.");
+        editor->SetButtonDescription(BTN_DDOWN, "Used on the pause screen. Not used during flight.");
+        editor->SetButtonDescription(BTN_DLEFT, "Not used in normal gameplay.");
+        editor->SetButtonDescription(BTN_DRIGHT, "Not used in normal gameplay.");
+
+        editor->SetStickDirectionDescription(Ship::LEFT_STICK, Ship::UP,
+            "Pitches the ship down (classic controls). With \"Invert Y Axis\" on it pitches up instead.");
+        editor->SetStickDirectionDescription(Ship::LEFT_STICK, Ship::DOWN,
+            "Pitches the ship up (classic controls). With \"Invert Y Axis\" on it pitches down instead.");
+        editor->SetStickDirectionDescription(Ship::LEFT_STICK, Ship::LEFT,
+            "Moves or turns the ship to the left. Also moves the menu cursor.");
+        editor->SetStickDirectionDescription(Ship::LEFT_STICK, Ship::RIGHT,
+            "Moves or turns the ship to the right. Also moves the menu cursor.");
+        for (auto direction : { Ship::UP, Ship::DOWN, Ship::LEFT, Ship::RIGHT }) {
+            editor->SetStickDirectionDescription(Ship::RIGHT_STICK, direction,
+                "The N64 controller has only one stick, so the game does not use this one. "
+                "Map it to the C buttons if you want it as those.");
+        }
     }
 
     mGfxDebuggerWindow = gui->GetGuiWindow("GfxDebuggerWindow");

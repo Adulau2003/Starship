@@ -145,9 +145,9 @@ extern "C" float MouseAim_FollowStrength(void) {
 }
 
 extern "C" int MouseAim_AimTiltEnabled(void) {
-    // The Landmaster uses Z/R for its jets and rolls, so leave those alone there.
+    // The Landmaster uses Z/R for its jets and rolls, so it has its own separate option.
     if (gPlayer != nullptr && gPlayer[0].form == FORM_LANDMASTER) {
-        return 0;
+        return CVarGetInteger("gMouseAimTiltTank", 1) != 0 ? 1 : 0;
     }
     return CVarGetInteger("gMouseAimTiltL", 1) != 0 ? 1 : 0;
 }

@@ -84,10 +84,10 @@ void SetupGuiElements() {
             "enabled it tilts the wing toward the side you are aiming at.");
         editor->SetButtonDescription(BTN_R,
             "Tilts the Arwing's right wing down. Hold to stay tilted, double-tap to barrel roll right.\n"
-            "Landmaster: double-tap for a roll to the right.");
+            "Landmaster: double-tap for a roll to the right (with Mouse Aim and \"Landmaster: Tilt Follows Aim\" on, the side follows your aim).");
         editor->SetButtonDescription(BTN_Z,
             "Tilts the Arwing's left wing down. Hold to stay tilted, double-tap to barrel roll left.\n"
-            "Landmaster: double-tap for a roll to the left.");
+            "Landmaster: double-tap for a roll to the left (with Mouse Aim and \"Landmaster: Tilt Follows Aim\" on, the side follows your aim).");
         editor->SetButtonDescription(BTN_CUP, "Switches between the normal and the cockpit view (Arwing).");
         editor->SetButtonDescription(BTN_CDOWN, "Brake (hold). Holding it makes you slow down.");
         editor->SetButtonDescription(BTN_CLEFT, "Boost (hold). Uses up the boost meter.");
@@ -654,6 +654,10 @@ void DrawEnhancementsMenu() {
             });
             UIWidgets::CVarCheckbox("Blue Marine: Show Aim Reticle", "gBlueMarineAimReticle", {
                 .tooltip = "Aquas: when the reticle locks onto a target, also show a faded reticle where you are actually aiming.",
+                .defaultValue = true
+            });
+            UIWidgets::CVarCheckbox("Landmaster: Tilt Follows Aim", "gMouseAimTiltTank", {
+                .tooltip = "Landmaster with mouse aim: pressing Z, R or L makes the tank's side roll / jet go toward the side you are aiming (aim left = left, aim right = right). Turn off to get fixed Z = left / R = right.",
                 .defaultValue = true
             });
             UIWidgets::CVarCheckbox("Wing Tilt Follows Aim", "gMouseAimTiltL", {

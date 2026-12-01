@@ -56,9 +56,21 @@ jobs:
         shell: bash
         run: git -C libultraship apply --whitespace=nowarn ../patches/libultraship-input-tooltips.patch
       - name: Build
+        shell: pwsh
         run: |
           cmake -S . -B "build/x64" -G "Visual Studio 17 2022" -T v143 -A x64 -DCMAKE_BUILD_TYPE=Release
-          cmake --build ./build/x64 --config Release --parallel 10
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build ./build/x64 --config Release --parallel 10 2>&1 | Tee-Object -FilePath build.log
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            # surface the first compiler errors as annotations so they can be read without downloading logs
+            Select-String -Path build.log -Pattern ' error ' | Select-Object -First 15 | ForEach-Object {
+              $line = $_.Line.Trim()
+              if ($line.Length -gt 400) { $line = $line.Substring(0, 400) }
+              Write-Host "::error::$line"
+            }
+            exit $code
+          }
       - name: Download starship.o2r
         uses: actions/download-artifact@v4
         with:

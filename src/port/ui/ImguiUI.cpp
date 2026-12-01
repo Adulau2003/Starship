@@ -656,6 +656,11 @@ void DrawEnhancementsMenu() {
                 .tooltip = "Aquas: when the reticle locks onto a target, also show a faded reticle where you are actually aiming.",
                 .defaultValue = true
             });
+            UIWidgets::CVarCheckbox("Landmaster: Ground Angle Influences Aim", "gMouseAimTankGroundTilt", {
+                .tooltip = "On: like the vanilla game, the slope of the ground tilts where the cannon points. "
+                           "Off: the cannon compensates for the slope and holds your aim steady.",
+                .defaultValue = true
+            });
             UIWidgets::CVarCheckbox("Landmaster: Tilt Follows Aim", "gMouseAimTiltTank", {
                 .tooltip = "Landmaster with mouse aim: pressing Z, R or L makes the tank's side roll / jet go toward the side you are aiming (aim left = left, aim right = right). Turn off to get fixed Z = left / R = right.",
                 .defaultValue = true

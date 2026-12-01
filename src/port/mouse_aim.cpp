@@ -158,3 +158,7 @@ extern "C" void MouseAim_TankTurret(float bodyYaw, float* turretYaw, float* turr
     // Stick-equivalent mapping from the game: unk_17C = stick * 0.7 - 8, limited to [-40, 0]; stick = -pitch / 0.68.
     *turretPitch = std::clamp(-sPitch * (0.7f / 0.68f) - 8.0f, -40.0f, 0.0f);
 }
+
+extern "C" int MouseAim_TankGroundSteady(void) {
+    return CVarGetInteger("gMouseAimTankGroundTilt", 1) == 0 ? 1 : 0;
+}

@@ -1,5 +1,7 @@
 #include "global.h"
 #include "port/mouse_aim.h"
+
+void Player_MouseAimTankTurret(Player* player); // @port (fox_play.c)
 #include "assets/ast_landmaster.h"
 #include "assets/ast_titania.h"
 #include "port/hooks/Events.h"
@@ -404,7 +406,7 @@ void func_tank_80044868(Player* player) {
     }
     // @port: mouse aim drives the cannon turret (the reticle and shots are derived from it)
     if ((player == gPlayer) && MouseAim_Active()) {
-        MouseAim_TankTurret(player->rot.y, &player->unk_180, &player->unk_17C);
+        Player_MouseAimTankTurret(player);
     }
     gPlayerTurnRate = 3.0f;
     gPlayerTurnStickMod = 0.66f;

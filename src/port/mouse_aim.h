@@ -20,6 +20,9 @@ int MouseAim_AimTiltEnabled(void);
 // Landmaster: drive the cannon turret. bodyYaw = tank's player->rot.y. Writes the turret yaw (unk_180) and
 // pitch (unk_17C), which the game already uses for both the reticle and the shot direction.
 void MouseAim_TankTurret(float bodyYaw, float* turretYaw, float* turretPitch);
+// Non-zero when the Landmaster cannon should hold its aim steady regardless of the ground slope
+// (the "Ground Angle Influences Aim" option is OFF). Zero keeps the vanilla behaviour.
+int MouseAim_TankGroundSteady(void);
 
 #ifdef __cplusplus
 }

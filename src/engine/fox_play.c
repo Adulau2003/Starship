@@ -4209,6 +4209,79 @@ void Player_MoveArwingOnRails(Player* player) {
     Player_WingEffects(player);
 }
 
+// @port: direction the Landmaster cannon fires, using the same rotation chain as Player_SetupTankShot, with the
+// given ground tilt (groundX = pitch, groundZ = roll) and turret angles.
+static void Tank_AimDirection(Player* player, f32 groundX, f32 groundZ, f32 turretYaw, f32 turretPitch, Vec3f* out) {
+    Vec3f fwd = { 0.0f, 0.0f, 1.0f };
+
+    Matrix_RotateX(gCalcMatrix, groundX * M_DTOR, MTXF_NEW);
+    Matrix_RotateZ(gCalcMatrix, groundZ * M_DTOR, MTXF_APPLY);
+    Matrix_RotateY(gCalcMatrix, player->yRot_114 * M_DTOR, MTXF_APPLY);
+    Matrix_RotateY(gCalcMatrix, (player->rot.y + 180.0f) * M_DTOR, MTXF_APPLY);
+    Matrix_RotateZ(gCalcMatrix, (-player->zRotBank - player->zRotBarrelRoll) * M_DTOR, MTXF_APPLY);
+    Matrix_RotateY(gCalcMatrix, -turretYaw * M_DTOR, MTXF_APPLY);
+    Matrix_RotateX(gCalcMatrix, turretPitch * M_DTOR, MTXF_APPLY);
+    Matrix_MultVec3fNoTranslate(gCalcMatrix, &fwd, out);
+}
+
+// @port: set the Landmaster turret from the mouse aim. By default the turret angles are relative to the tank body,
+// so the ground slope tilts the aim like in the vanilla game. With "Ground Angle Influences Aim" turned off, the
+// turret angles are solved so the cannon fires where it would on flat ground.
+void Player_MouseAimTankTurret(Player* player) {
+    f32 yaw;
+    f32 pitch;
+
+    MouseAim_TankTurret(player->rot.y, &yaw, &pitch);
+    player->unk_180 = yaw;
+    player->unk_17C = pitch;
+
+    if (MouseAim_TankGroundSteady()) {
+        Vec3f target;
+        Vec3f cur;
+        Vec3f a1;
+        Vec3f a2;
+        f32 groundX = player->rot.x;
+        f32 groundZ = player->rot.z + player->rockAngle;
+        f32 yt = yaw;
+        f32 pt = pitch;
+        f32 d = 0.5f;
+        s32 i;
+
+        Tank_AimDirection(player, 0.0f, 0.0f, yaw, pitch, &target);
+        for (i = 0; i < 5; i++) {
+            f32 e0, e1, e2;
+            f32 j1x, j1y, j1z, j2x, j2y, j2z;
+            f32 m11, m12, m22, r1, r2, det;
+
+            Tank_AimDirection(player, groundX, groundZ, yt, pt, &cur);
+            Tank_AimDirection(player, groundX, groundZ, yt + d, pt, &a1);
+            Tank_AimDirection(player, groundX, groundZ, yt, pt + d, &a2);
+            e0 = target.x - cur.x;
+            e1 = target.y - cur.y;
+            e2 = target.z - cur.z;
+            j1x = (a1.x - cur.x) / d;
+            j1y = (a1.y - cur.y) / d;
+            j1z = (a1.z - cur.z) / d;
+            j2x = (a2.x - cur.x) / d;
+            j2y = (a2.y - cur.y) / d;
+            j2z = (a2.z - cur.z) / d;
+            m11 = j1x * j1x + j1y * j1y + j1z * j1z;
+            m12 = j1x * j2x + j1y * j2y + j1z * j2z;
+            m22 = j2x * j2x + j2y * j2y + j2z * j2z;
+            r1 = j1x * e0 + j1y * e1 + j1z * e2;
+            r2 = j2x * e0 + j2y * e1 + j2z * e2;
+            det = m11 * m22 - m12 * m12;
+            if (fabsf(det) < 0.000001f) {
+                break;
+            }
+            yt += (m22 * r1 - m12 * r2) / det;
+            pt += (m11 * r2 - m12 * r1) / det;
+        }
+        player->unk_180 = CLAMP(yt, -90.0f, 90.0f);
+        player->unk_17C = CLAMP(pt, -40.0f, 0.0f);
+    }
+}
+
 void Player_MoveTank360(Player* player) {
     f32 sp5C;
     f32 var_fa0;
@@ -4240,7 +4313,7 @@ void Player_MoveTank360(Player* player) {
 
     // @port: mouse aim drives the cannon turret (the reticle and shots are derived from it)
     if ((player == gPlayer) && MouseAim_Active()) {
-        MouseAim_TankTurret(player->rot.y, &player->unk_180, &player->unk_17C);
+        Player_MouseAimTankTurret(player);
     }
 
     gPlayerTurnRate = 3.0f;

@@ -4259,12 +4259,14 @@ void Player_MouseAimTankTurret(Player* player) {
             e0 = target.x - cur.x;
             e1 = target.y - cur.y;
             e2 = target.z - cur.z;
-            j1x = (a1.x - cur.x) / d;
-            j1y = (a1.y - cur.y) / d;
-            j1z = (a1.z - cur.z) / d;
-            j2x = (a2.x - cur.x) / d;
-            j2y = (a2.y - cur.y) / d;
-            j2z = (a2.z - cur.z) / d;
+            // Jacobian per radian (entries are around 1; per degree they are ~0.017 and the determinant check below
+            // would reject every solve)
+            j1x = (a1.x - cur.x) / (d * M_DTOR);
+            j1y = (a1.y - cur.y) / (d * M_DTOR);
+            j1z = (a1.z - cur.z) / (d * M_DTOR);
+            j2x = (a2.x - cur.x) / (d * M_DTOR);
+            j2y = (a2.y - cur.y) / (d * M_DTOR);
+            j2z = (a2.z - cur.z) / (d * M_DTOR);
             m11 = j1x * j1x + j1y * j1y + j1z * j1z;
             m12 = j1x * j2x + j1y * j2y + j1z * j2z;
             m22 = j2x * j2x + j2y * j2y + j2z * j2z;
@@ -4274,8 +4276,8 @@ void Player_MouseAimTankTurret(Player* player) {
             if (fabsf(det) < 0.000001f) {
                 break;
             }
-            yt += (m22 * r1 - m12 * r2) / det;
-            pt += (m11 * r2 - m12 * r1) / det;
+            yt += ((m22 * r1 - m12 * r2) / det) / M_DTOR; // solution is in radians
+            pt += ((m11 * r2 - m12 * r1) / det) / M_DTOR;
         }
         player->unk_180 = CLAMP(yt, -90.0f, 90.0f);
         player->unk_17C = CLAMP(pt, -40.0f, 0.0f);

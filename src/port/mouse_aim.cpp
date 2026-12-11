@@ -3,6 +3,7 @@
 #include <libultraship/libultraship.h>
 #include "libultraship/src/Context.h"
 #include <algorithm>
+#include <cstdint>
 #include <cmath>
 
 extern "C" {
@@ -19,6 +20,20 @@ float sTargetPitch = 0.0f;
 float sYaw = 0.0f;
 float sPitch = 0.0f;
 float sAimWorldYaw = 0.0f; // all-range only: aim direction in world space (degrees)
+float sPrevYaw = 0.0f;
+float sPrevPitch = 0.0f;
+float sPendingDx = 0.0f; // mouse pixels read by the render loop that the next logic frame has not consumed yet
+float sPendingDy = 0.0f;
+uint32_t sTickId = 0;
+
+struct ReticleReg {
+    uint32_t tick = 0xFFFFFFFFu;
+    void* dest = nullptr;
+    float m0[16] = {};
+    float dYaw[3] = {};
+    float dPitch[3] = {};
+};
+ReticleReg sReg[2];
 bool sWasAllRange = false;
 bool sCaptured = false;
 
@@ -66,6 +81,7 @@ void SetCapture(bool capture) {
 } // namespace
 
 extern "C" void MouseAim_Update(void) {
+    sTickId++;
     const bool flying = Enabled() && InFlight();
     auto window = Ship::Context::GetInstance()->GetWindow();
     auto gui = window->GetGui();
@@ -77,6 +93,8 @@ extern "C" void MouseAim_Update(void) {
     SetCapture(flying && !menuOpen && !barOpen);
 
     if (!flying) {
+        sPrevYaw = sPrevPitch = 0.0f;
+        sPendingDx = sPendingDy = 0.0f;
         sTargetYaw = sTargetPitch = sYaw = sPitch = 0.0f;
         sWasAllRange = false;
         return;
@@ -94,7 +112,12 @@ extern "C" void MouseAim_Update(void) {
         return; // freeze aim while the menu is up
     }
 
-    const Ship::Coords delta = window->GetMouseDelta(); // raw pixels moved since last tick, no OS acceleration
+    sPrevYaw = sYaw;
+    sPrevPitch = sPitch;
+    Ship::Coords delta = window->GetMouseDelta(); // raw pixels moved since last tick, no OS acceleration
+    delta.x += static_cast<decltype(delta.x)>(sPendingDx); // anything the render loop already read
+    delta.y += static_cast<decltype(delta.y)>(sPendingDy);
+    sPendingDx = sPendingDy = 0.0f;
     const float sensX = CVarGetFloat("gMouseAimSensX", 0.15f);
     const float sensY = CVarGetFloat("gMouseAimSensY", 0.15f);
     const float invert = (CVarGetInteger("gInvertYAxis", 0) == 1) ? -1.0f : 1.0f;
@@ -161,4 +184,88 @@ extern "C" void MouseAim_TankTurret(float bodyYaw, float* turretYaw, float* turr
 
 extern "C" int MouseAim_TankGroundSteady(void) {
     return CVarGetInteger("gMouseAimTankGroundTilt", 1) == 0 ? 1 : 0;
+}
+
+// ---- Render-rate Arwing reticle ----
+extern "C" int MouseAim_RenderRateEnabled(void) {
+    return (Enabled() && InFlight() && gPlayer[0].form == FORM_ARWING &&
+            CVarGetInteger("gMouseAimRenderRate", 0) != 0)
+               ? 1
+               : 0;
+}
+
+extern "C" void MouseAim_RenderPoll(void) {
+    if (!MouseAim_RenderRateEnabled()) {
+        return;
+    }
+    auto window = Ship::Context::GetInstance()->GetWindow();
+    auto gui = window->GetGui();
+    if (gui->GetMenu() != nullptr && gui->GetMenu()->IsVisible()) {
+        return; // aim is frozen while the full menu is open
+    }
+    const Ship::Coords d = window->GetMouseDelta();
+    sPendingDx += static_cast<float>(d.x);
+    sPendingDy += static_cast<float>(d.y);
+}
+
+// f = how far (0..1) the frame being drawn is between the previous and the current logic frame.
+extern "C" int MouseAim_GetRenderOffset(float f, float* yawDeg, float* pitchDeg) {
+    if (!MouseAim_RenderRateEnabled()) {
+        return 0;
+    }
+    bool registered = false;
+    for (const auto& r : sReg) {
+        registered = registered || (r.dest != nullptr && r.tick == sTickId);
+    }
+    if (!registered) {
+        return 0;
+    }
+    const float sensX = CVarGetFloat("gMouseAimSensX", 0.15f);
+    const float sensY = CVarGetFloat("gMouseAimSensY", 0.15f);
+    const float invert = (CVarGetInteger("gInvertYAxis", 0) == 1) ? -1.0f : 1.0f;
+    const float range = CVarGetFloat("gMouseAimRange", 40.0f);
+
+    // Same conventions as MouseAim_Update, applied to the pixels read since the last logic frame.
+    float freshYaw = -sPendingDx * sensX;
+    float freshPitch = sPendingDy * sensY * invert;
+    freshYaw = std::clamp(sYaw + freshYaw, -range, range) - sYaw;
+    freshPitch = std::clamp(sPitch + freshPitch, -range, range) - sPitch;
+
+    // The interpolated reticle shows lerp(previous, current, f); the aim should already be at current + fresh.
+    *yawDeg = (1.0f - f) * (sYaw - sPrevYaw) + freshYaw;
+    *pitchDeg = (1.0f - f) * (sPitch - sPrevPitch) + freshPitch;
+    return 1;
+}
+
+extern "C" void MouseAim_RegisterReticle(int index, void* mtxDest, const float* m0, const float* dYaw,
+                                         const float* dPitch) {
+    if (index < 0 || index > 1) {
+        return;
+    }
+    ReticleReg& r = sReg[index];
+    r.tick = sTickId;
+    r.dest = mtxDest;
+    for (int i = 0; i < 16; i++) {
+        r.m0[i] = m0[i];
+    }
+    for (int i = 0; i < 3; i++) {
+        r.dYaw[i] = dYaw[i];
+        r.dPitch[i] = dPitch[i];
+    }
+}
+
+extern "C" int MouseAim_GetReticle(int index, void** mtxDest, float* m0, float* dYaw, float* dPitch) {
+    if (index < 0 || index > 1 || sReg[index].dest == nullptr || sReg[index].tick != sTickId) {
+        return 0;
+    }
+    const ReticleReg& r = sReg[index];
+    *mtxDest = r.dest;
+    for (int i = 0; i < 16; i++) {
+        m0[i] = r.m0[i];
+    }
+    for (int i = 0; i < 3; i++) {
+        dYaw[i] = r.dYaw[i];
+        dPitch[i] = r.dPitch[i];
+    }
+    return 1;
 }

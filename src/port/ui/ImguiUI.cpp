@@ -652,6 +652,10 @@ void DrawEnhancementsMenu() {
                            "Left/right mouse buttons can be bound to A/B in the controller settings. "
                            "Open the menu to release the mouse."
             });
+            UIWidgets::CVarCheckbox("Render-Rate Aim Reticle (Arwing, experimental)", "gMouseAimRenderRate", {
+                .tooltip = "Reads the mouse every drawn frame and moves the Arwing reticle with it, instead of only once per game frame (30 Hz). "
+                           "Cuts the reticle's lag. Shots still use the game-frame aim. Off by default."
+            });
             UIWidgets::CVarCheckbox("Blue Marine: Show Aim Reticle", "gBlueMarineAimReticle", {
                 .tooltip = "Aquas: when the reticle locks onto a target, also show a faded reticle where you are actually aiming.",
                 .defaultValue = true

@@ -20,13 +20,14 @@ Vec3f D_display_801613E0[4];
 static Matrix sPlayerParentMtx;
 
 // @port: place a reticle `dist` units ahead of the ship along the mouse aim direction instead of the ship's heading
-static void Display_MouseAimReticle(Player* player, f32 dist, Vec3f* out) {
-    f32 aimYaw;
-    f32 aimPitch;
+// @port: how far each Arwing reticle moves (in the space of D_display_801613E0) per degree of aim yaw / pitch
+static Vec3f sReticleDYaw[2];
+static Vec3f sReticleDPitch[2];
+
+static void Display_MouseAimReticleAt(Player* player, f32 dist, f32 aimYaw, f32 aimPitch, Vec3f* out) {
     Vec3f fwd = { 0.0f, 0.0f, dist };
     Vec3f dir;
 
-    MouseAim_GetAngles(&aimYaw, &aimPitch);
     Matrix_RotateY(gCalcMatrix, (player->yRot_114 + aimYaw + 180.0f) * M_DTOR, MTXF_NEW);
     Matrix_RotateX(gCalcMatrix, -((player->xRot_120 + aimPitch + player->aerobaticPitch) * M_DTOR), MTXF_APPLY);
     Matrix_MultVec3fNoTranslate(gCalcMatrix, &fwd, &dir);
@@ -35,6 +36,14 @@ static void Display_MouseAimReticle(Player* player, f32 dist, Vec3f* out) {
     Matrix_Copy(gGfxMatrix, &sPlayerParentMtx);
     Matrix_MultVec3f(gGfxMatrix, &dir, out);
     Matrix_Pop(&gGfxMatrix);
+}
+
+static void Display_MouseAimReticle(Player* player, f32 dist, Vec3f* out) {
+    f32 aimYaw;
+    f32 aimPitch;
+
+    MouseAim_GetAngles(&aimYaw, &aimPitch);
+    Display_MouseAimReticleAt(player, dist, aimYaw, aimPitch, out);
 }
 s16 gReflectY;
 Matrix D_display_80161418[4];
@@ -771,6 +780,27 @@ void Display_Arwing(Player* player, s32 reflectY) {
         if ((player == gPlayer) && MouseAim_Active()) {
             Display_MouseAimReticle(player, 1200.0f, &D_display_801613E0[0]);
             Display_MouseAimReticle(player, 2400.0f + sp48, &D_display_801613E0[1]);
+            if (MouseAim_RenderRateEnabled()) {
+                f32 ay;
+                f32 ap;
+                Vec3f t;
+                s32 k;
+                f32 dists[2];
+
+                dists[0] = 1200.0f;
+                dists[1] = 2400.0f + sp48;
+                MouseAim_GetAngles(&ay, &ap);
+                for (k = 0; k < 2; k++) {
+                    Display_MouseAimReticleAt(player, dists[k], ay + 1.0f, ap, &t);
+                    sReticleDYaw[k].x = t.x - D_display_801613E0[k].x;
+                    sReticleDYaw[k].y = t.y - D_display_801613E0[k].y;
+                    sReticleDYaw[k].z = t.z - D_display_801613E0[k].z;
+                    Display_MouseAimReticleAt(player, dists[k], ay, ap + 1.0f, &t);
+                    sReticleDPitch[k].x = t.x - D_display_801613E0[k].x;
+                    sReticleDPitch[k].y = t.y - D_display_801613E0[k].y;
+                    sReticleDPitch[k].z = t.z - D_display_801613E0[k].z;
+                }
+            }
         } else {
             Matrix_MultVec3f(gGfxMatrix, &sp4C, &D_display_801613E0[0]);
             sp4C.z = 2400.0f + sp48;
@@ -824,8 +854,18 @@ void Display_Reticle(Player* player) {
         player->draw &&
         (((gGameState == GSTATE_PLAY) && (player->state == PLAYERSTATE_ACTIVE)) || (gGameState == GSTATE_MENU))) {
         for (i = 0; i < 2; i++) {
+            Vec3f dYawView;
+            Vec3f dPitchView;
+            s32 renderRate = false;
+
             FrameInterpolation_RecordOpenChild("Reticle", (player->num << 16) + i);
             translate = &D_display_801613E0[i];
+            // @port: render-rate reticle: the per-degree movement of this reticle in final-matrix space
+            if ((player == gPlayer) && (player->form == FORM_ARWING) && MouseAim_RenderRateEnabled()) {
+                Matrix_MultVec3fNoTranslate(gGfxMatrix, &sReticleDYaw[i], &dYawView);
+                Matrix_MultVec3fNoTranslate(gGfxMatrix, &sReticleDPitch[i], &dPitchView);
+                renderRate = true;
+            }
             Matrix_Push(&gGfxMatrix);
             Matrix_Translate(gGfxMatrix, translate->x, translate->y, translate->z, MTXF_APPLY);
 
@@ -850,6 +890,9 @@ void Display_Reticle(Player* player) {
 
             Matrix_Scale(gGfxMatrix, 4.0f, 4.0f, 4.0f, MTXF_APPLY);
             Matrix_SetGfxMtx(&gMasterDisp);
+            if (renderRate) {
+                MouseAim_RegisterReticle(i, gGfxMtx - 1, &gGfxMatrix->m[0][0], &dYawView.x, &dPitchView.x);
+            }
             gSPDisplayList(gMasterDisp++, D_1024F60);
             Matrix_Pop(&gGfxMatrix);
             FrameInterpolation_RecordCloseChild();

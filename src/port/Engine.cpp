@@ -31,6 +31,8 @@
 #include "resource/importers/audio/SoundFontFactory.h"
 
 #include "port/interpolation/FrameInterpolation.h"
+#include "port/mouse_aim.h"
+#include <cstring>
 #include <Fast3D/Fast3dWindow.h>
 #include <DisplayListFactory.h>
 #include <TextureFactory.h>
@@ -447,7 +449,43 @@ void GameEngine::AudioExit() {
     audio.thread.join();
 }
 
-void GameEngine::RunCommands(Gfx* Commands, const std::vector<std::unordered_map<Mtx*, MtxF>>& mtx_replacements) {
+// @port: render-rate Arwing reticle - nudge the reticle matrices of this drawn frame by the aim change that the
+// interpolation has not shown yet (see mouse_aim.h).
+static std::vector<float> sFrameFractions;
+
+static void ApplyRenderRateReticles(float f, std::unordered_map<Mtx*, MtxF>& m) {
+    if (!MouseAim_RenderRateEnabled()) {
+        return;
+    }
+    MouseAim_RenderPoll();
+    float yaw = 0.0f;
+    float pitch = 0.0f;
+    if (!MouseAim_GetRenderOffset(f, &yaw, &pitch)) {
+        return;
+    }
+    for (int i = 0; i < 2; i++) {
+        void* dest = nullptr;
+        float m0[16];
+        float dYaw[3];
+        float dPitch[3];
+        if (!MouseAim_GetReticle(i, &dest, m0, dYaw, dPitch)) {
+            continue;
+        }
+        MtxF mat;
+        auto it = m.find(static_cast<Mtx*>(dest));
+        if (it != m.end()) {
+            mat = it->second;
+        } else {
+            std::memcpy(&mat, m0, sizeof(MtxF)); // the last drawn frame of a batch has no replacement
+        }
+        mat.mf[3][0] += dYaw[0] * yaw + dPitch[0] * pitch;
+        mat.mf[3][1] += dYaw[1] * yaw + dPitch[1] * pitch;
+        mat.mf[3][2] += dYaw[2] * yaw + dPitch[2] * pitch;
+        m[static_cast<Mtx*>(dest)] = mat;
+    }
+}
+
+void GameEngine::RunCommands(Gfx* Commands, std::vector<std::unordered_map<Mtx*, MtxF>>& mtx_replacements) {
     auto wnd = std::dynamic_pointer_cast<Fast::Fast3dWindow>(Ship::Context::GetInstance()->GetWindow());
 
     if (wnd == nullptr) {
@@ -461,7 +499,10 @@ void GameEngine::RunCommands(Gfx* Commands, const std::vector<std::unordered_map
 
     interpreter->mInterpolationIndex = 0;
 
-    for (const auto& m : mtx_replacements) {
+    size_t frameIdx = 0;
+    for (auto& m : mtx_replacements) {
+        ApplyRenderRateReticles(frameIdx < sFrameFractions.size() ? sFrameFractions[frameIdx] : 1.0f, m);
+        frameIdx++;
         wnd->DrawAndRunGraphicsCommands(Commands, m);
         interpreter->mInterpolationIndex++;
     }
@@ -505,12 +546,15 @@ void GameEngine::ProcessGfxCommands(Gfx* commands) {
     // time_base = fps * original_fps (one second)
     int next_original_frame = fps;
 
+    sFrameFractions.clear();
     while (time + original_fps <= next_original_frame) {
         time += original_fps;
         if (time != next_original_frame) {
             mtx_replacements.push_back(FrameInterpolation_Interpolate((float) time / next_original_frame));
+            sFrameFractions.push_back((float) time / next_original_frame);
         } else {
             mtx_replacements.emplace_back();
+            sFrameFractions.push_back(1.0f);
         }
     }
 

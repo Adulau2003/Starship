@@ -38,7 +38,7 @@ class GameEngine {
     static void EndAudioFrame();
     static void AudioInit();
     static void AudioExit();
-    static void RunCommands(Gfx* Commands, const std::vector<std::unordered_map<Mtx*, MtxF>>& mtx_replacements);
+    static void RunCommands(Gfx* Commands, std::vector<std::unordered_map<Mtx*, MtxF>>& mtx_replacements);
     static void Destroy();
 	static uint32_t GetInterpolationFPS();
 	static uint32_t GetInterpolationFrameCount();
